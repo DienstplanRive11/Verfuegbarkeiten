@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>Meine Schichten</title>
+<style>
+:root{--t:#008b8b;--td:#006b6b;--tl:#e0f2f2;--bg:#eef6f6;--txt:#242424;--mut:#6b6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:15px}
+header{background:linear-gradient(135deg,var(--t),#00a3a3);color:#fff;padding:18px 16px 54px}
+header h1{margin:0;font-size:21px;font-weight:600}
+header p{margin:4px 0 0;font-size:13px;opacity:.9}
+main{max-width:520px;margin:-40px auto 0;padding:0 10px 30px}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.who{font-size:18px;font-weight:700;color:var(--td)}
+.sub{font-size:13px;color:var(--mut);margin-top:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:none;border-radius:8px;padding:13px 16px;font-weight:600;font-size:16px;cursor:pointer;background:var(--t);color:#fff;margin-top:12px;text-decoration:none}
+.hint{font-size:12px;color:var(--mut);margin-top:8px;line-height:1.45}
+table{width:100%;border-collapse:collapse}
+tr.kw td{background:var(--tl);color:var(--td);font-weight:700;font-size:12px;padding:6px 8px}
+tr.kw:not(:first-child) td{border-top:8px solid #fff}
+td{padding:9px 6px;border-bottom:1px dashed #ddd;vertical-align:middle}
+td.day{font-weight:700;width:96px;white-space:nowrap}
+td.day small{display:block;font-weight:400;font-size:11px;color:var(--mut)}
+tr.we td.day{color:var(--td)}
+td.time{font-size:15px}
+td.g{text-align:right;width:44px}
+.gbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid #c8c8c8;background:#fff;text-decoration:none}
+.err{background:#fde7ea;border-left:4px solid #c4314b;padding:10px 12px;border-radius:6px;font-size:14px}
+.copy{text-align:center;font-size:12px;color:var(--mut);margin:18px 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Meine Schichten</h1>
+  <p id="head">Schichten in den eigenen Kalender übernehmen</p>
+</header>
+<main id="main"></main>
+<script>
+const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
+const WDL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
+const p2=n=>String(n).padStart(2,"0");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function parse(){
+  const q=new URLSearchParams(location.hash.slice(1));
+  const r=q.get("r")||"",n=q.get("n")||"",p=q.get("p")||"",s=q.get("s")||"";
+  const list=[];
+  for(const e of s.split(".")){
+    const m=/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(e);
+    if(!m)continue;
+    const [y,mo,d,h1,m1,h2,m2]=m.slice(1).map(Number);
+    const start=new Date(y,mo-1,d,h1,m1);
+    let end=new Date(y,mo-1,d,0,0); end.setMinutes(h2*60+m2);   // 24:00 -> 0:00 Folgetag
+    if(end<=start) end=new Date(start.getTime()+3600e3);
+    list.push({start,end,h1,m1,h2,m2});
+  }
+  list.sort((a,b)=>a.start-b.start);
+  return {r,n,p,list};
+}
+
+function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);
+  const y=new Date(Date.UTC(t.getUTCFullYear(),0,4));return 1+Math.round(((t-y)/864e5-3+((y.getUTCDay()+6)%7))/7);}
+const loc=d=>d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+"T"+p2(d.getHours())+p2(d.getMinutes())+"00";
+const icsText=s=>String(s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");
+function fold(line){const out=[];let cur="";for(const ch of line){if(new TextEncoder().encode(cur+ch).length>73){out.push(cur);cur=" "+ch;}else cur+=ch;}out.push(cur);return out.join("\r\n");}
+function slug(s){return s.normalize("NFD").replace(/[^\w]/g,"").toLowerCase()||"x";}
+
+function buildIcs(D){
+  const title="Schicht – "+D.r, now=new Date();
+  const stamp=now.getUTCFullYear()+p2(now.getUTCMonth()+1)+p2(now.getUTCDate())+"T"+p2(now.getUTCHours())+p2(now.getUTCMinutes())+p2(now.getUTCSeconds())+"Z";
+  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Benjamin Braun//Dienstplan//DE","CALSCALE:GREGORIAN","METHOD:PUBLISH",
+    "BEGIN:VTIMEZONE","TZID:Europe/Berlin",
+    "BEGIN:DAYLIGHT","TZOFFSETFROM:+0100","TZOFFSETTO:+0200","TZNAME:CEST","DTSTART:19700329T020000","RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU","END:DAYLIGHT",
+    "BEGIN:STANDARD","TZOFFSETFROM:+0200","TZOFFSETTO:+0100","TZNAME:CET","DTSTART:19701025T030000","RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU","END:STANDARD",
+    "END:VTIMEZONE"];
+  for(const e of D.list){
+    L.push("BEGIN:VEVENT",
+      "UID:"+loc(e.start)+"-"+slug(D.n)+"-"+slug(D.r)+"@dienstplan",
+      "DTSTAMP:"+stamp,
+      "DTSTART;TZID=Europe/Berlin:"+loc(e.start),
+      "DTEND;TZID=Europe/Berlin:"+loc(e.end),
+      "SUMMARY:"+icsText(title),
+      "LOCATION:"+icsText(D.r),
+      "DESCRIPTION:"+icsText("Dienstplan "+D.p+" – "+D.n),
+      "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsText(title),"TRIGGER:-PT1H","END:VALARM",
+      "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.map(fold).join("\r\n")+"\r\n";
+}
+
+function googleLink(D,e){
+  const q=new URLSearchParams({action:"TEMPLATE",text:"Schicht – "+D.r,dates:loc(e.start)+"/"+loc(e.end),ctz:"Europe/Berlin",location:D.r,details:"Dienstplan "+D.p});
+  return "https://calendar.google.com/calendar/render?"+q.toString();
+}
+
+function download(D){
+  const ics=buildIcs(D);
+  const file=("Schichten_"+D.n+"_"+D.p).replace(/[^\wäöüÄÖÜß-]+/g,"_")+".ics";
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  if(ios){location.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(ics);return;}
+  const url=URL.createObjectURL(new Blob([ics],{type:"text/calendar;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=file;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},2000);
+}
+
+function render(){
+  const D=parse(),main=document.getElementById("main");
+  if(!D.n||!D.list.length){
+    main.innerHTML='<div class="card"><div class="err">Dieser Link enthält keine Schichten. Bitte den Link aus der WhatsApp-Nachricht vollständig öffnen.</div></div><footer class="copy">© 2026 Benjamin Braun</footer>';
+    return;}
+  document.getElementById("head").textContent=D.r+" · "+D.p;
+  let rows="",lastKw=null;
+  for(const e of D.list){
+    const d=e.start,kw=isoWeek(d),we=d.getDay()===0||d.getDay()===6;
+    if(kw!==lastKw){rows+=`<tr class="kw"><td colspan="3">KW ${kw}</td></tr>`;lastKw=kw;}
+    rows+=`<tr class="${we?"we":""}"><td class="day">${WD[d.getDay()]} ${p2(d.getDate())}.${p2(d.getMonth()+1)}.<small>${WDL[d.getDay()]}</small></td>
+      <td class="time">${e.h1}:${p2(e.m1)} – ${e.h2}:${p2(e.m2)} Uhr</td>
+      <td class="g"><a class="gbtn" href="${esc(googleLink(D,e))}" target="_blank" rel="noopener" title="Zu Google Kalender" aria-label="Zu Google Kalender">📅</a></td></tr>`;
+  }
+  main.innerHTML=`
+  <div class="card">
+    <div class="who">${esc(D.n)}</div>
+    <div class="sub">${D.list.length} ${D.list.length===1?"Schicht":"Schichten"} · ${esc(D.r)} · ${esc(D.p)}</div>
+    <button class="btn" id="dl">📥 Alle in Kalender speichern</button>
+    <div class="hint">iPhone: „Alle hinzufügen“ antippen. Android: heruntergeladene Datei öffnen und Kalender wählen.<br>
+    Nur Google Kalender? Dann bei jeder Schicht auf 📅 tippen.<br>
+    Erinnerung jeweils 1 Stunde vorher. Bei einem geänderten Plan alte Termine vorher löschen.</div>
+  </div>
+  <div class="card"><table><tbody>${rows}</tbody></table></div>
+  <footer class="copy">© 2026 Benjamin Braun</footer>`;
+  document.getElementById("dl").addEventListener("click",()=>download(D));
+}
+window.addEventListener("hashchange",render);
+render();
+</script>
+</body>
+</html>
