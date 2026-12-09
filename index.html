@@ -11,7 +11,7 @@ body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-s
 header{background:linear-gradient(135deg,var(--t),#00a3a3);color:#fff;padding:18px 16px 54px}
 header h1{margin:0;font-size:21px;font-weight:600}
 header p{margin:4px 0 0;font-size:13px;opacity:.9}
-main{max-width:520px;margin:-40px auto 0;padding:0 10px 120px}
+main{max-width:520px;margin:-40px auto 0;padding:0 10px 100px}
 .card{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
 label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:4px}
 input,select{font:inherit;color:var(--txt)}
@@ -49,7 +49,7 @@ tr.off .wb{visibility:hidden}
 .btn{border:none;border-radius:8px;padding:12px 16px;font-weight:600;font-size:15px;cursor:pointer}
 .wa{background:#25d366;color:#fff;display:flex;align-items:center;gap:6px}
 .sec{background:#fff;border:1px solid #c8c8c8;color:#444;padding:12px}
-.tinfo{font-size:12px;color:var(--mut);margin-top:6px}
+.copy{text-align:center;font-size:12px;color:var(--mut);margin:18px 0 8px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;color:#fff;padding:9px 14px;border-radius:20px;font-size:13px;opacity:0;transition:.3s;pointer-events:none}
 .toast.show{opacity:.95}
 </style>
@@ -65,6 +65,8 @@ tr.off .wb{visibility:hidden}
       <div><label for="name">Dein Name</label><input type="text" id="name" placeholder="Vorname" autocomplete="given-name"></div>
       <div><label for="monat">Monat</label><select id="monat"></select></div>
     </div>
+    <div style="margin-top:10px"><label for="tage">Wie viele Tage möchtest du arbeiten?</label>
+      <input type="number" id="tage" inputmode="numeric" min="0" max="31" placeholder="z. B. 10"></div>
     <div class="legend">
       <span><i class="dot d3">3</i> sehr gern</span>
       <span><i class="dot d2">2</i> neutral</span>
@@ -80,12 +82,8 @@ tr.off .wb{visibility:hidden}
       <tbody id="tb"></tbody>
     </table>
   </div>
-  <div class="card">
-    <label for="tage">Wie viele Tage möchtest du in diesem Monat arbeiten?</label>
-    <input type="number" id="tage" inputmode="numeric" min="0" max="31" placeholder="z. B. 10">
-    <div class="tinfo" id="tinfo"></div>
-  </div>
   <div class="msg err" id="err"></div>
+  <footer class="copy">© 2026 Benjamin Braun</footer>
 </main>
 
 <div class="bar"><div class="in">
@@ -97,7 +95,7 @@ tr.off .wb{visibility:hidden}
 
 <script>
 const MAX3 = 3;
-const SLOTS = Array.from({length:21},(_,k)=>600+30*k); // Minuten ab 0:00, 10:00 bis 20:00
+const SLOTS = Array.from({length:21},(_,k)=>600+30*k); // 10:00 bis 20:00, halbstündlich
 const fmt = m => Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
 const MON = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
@@ -137,7 +135,6 @@ function refresh(){const s=cur(),n3=s.days.filter(d=>d.h&&d.w===3).length;
   const avail=s.days.filter(d=>d.h).length,t=parseInt(s.tage,10);
   $("counter").innerHTML=`Verfügbar: <b>${avail}</b> Tage &nbsp;·&nbsp; „sehr gern“: <b>${n3} / ${MAX3}</b>`;
   $("hint3").classList.toggle("show",n3>=MAX3);
-  $("tinfo").textContent=`Du hast ${avail} Tag${avail===1?"":"e"} als verfügbar eingetragen.`;
   $("sum").innerHTML=`${$("monat").selectedOptions[0].textContent}<br>${isNaN(t)?"– ":t+" "}Tage gewünscht · ${avail} verfügbar`;
   save();
   if($("err").classList.contains("show"))validate();}
