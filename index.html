@@ -40,6 +40,13 @@ td.day small{display:block;font-size:11px;color:var(--mut);font-weight:400}
 tr.we td.day small{color:var(--td)}
 td.tm select{width:100%;border:1px solid #c8c8c8;border-radius:6px;padding:7px 4px;background:#fff;font-size:14px}
 td.tm select.na{color:#999;background:#f6f6f6}
+td.tm .info{font-size:11px;color:var(--td);margin-top:3px;padding-left:2px}
+tr.halbrow{display:none}tr.halbrow.show{display:table-row}
+tr.hashalb td{border-bottom:none}
+tr.halbrow td{padding-top:0}
+.halb{display:flex;gap:8px;align-items:center}
+.halb span{font-size:13px;color:var(--mut)}
+.halb select{flex:1;min-width:0;border:1px solid #c8c8c8;border-radius:6px;padding:7px 4px;background:#fff;font-size:14px}
 td.w{width:118px;white-space:nowrap;text-align:right}
 .wb{width:34px;height:34px;border-radius:50%;border:1px solid #bbb;background:#fff;font-weight:700;font-size:14px;margin-left:3px;color:#444;padding:0}
 .wb.on.v3{background:var(--g3);border-color:#6a9a4c;color:#1e4d0f;box-shadow:0 0 0 2px #6a9a4c}
@@ -47,8 +54,8 @@ td.w{width:118px;white-space:nowrap;text-align:right}
 .wb.on.v1{background:var(--g1);border-color:#d0855a;color:#7a3410;box-shadow:0 0 0 2px #d0855a}
 .wb:disabled{opacity:.25}
 tr.off .wb,tr.off .wb.on{opacity:.45;background:#f2f2f2;border-color:#ccc;color:#999;box-shadow:none;cursor:default}
-.msg{font-size:13px;padding:9px 11px;border-radius:6px;margin-top:8px;display:none;line-height:1.4}
-.msg.show{display:block}.msg.warn{background:#fff4ce;border-left:4px solid #f2c811}.msg.err{background:#fde7ea;border-left:4px solid var(--err)}
+.msg{font-size:13px;padding:9px 11px;border-radius:6px;margin:0 0 10px;display:none;line-height:1.4}
+.msg.show{display:block}.msg.warn{background:#fff4ce;border-left:4px solid #f2c811;margin-top:8px}.msg.err{background:#fde7ea;border-left:4px solid var(--err)}
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -2px 8px rgba(0,0,0,.12);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 .bar .in{max-width:520px;margin:0 auto;display:flex;gap:8px;align-items:center}
 .sum{flex:1;font-size:12px;color:var(--mut);line-height:1.35}
@@ -63,7 +70,7 @@ tr.off .wb,tr.off .wb.on{opacity:.45;background:#f2f2f2;border-color:#ccc;color:
 <body>
 <header>
   <h1>Verfügbarkeiten</h1>
-  <p>Trag ein, ab wann du kannst und wie gern du arbeitest – dann per WhatsApp an die Gruppe senden.</p>
+  <p>Trag ein, wann du kannst und wie gern du arbeitest – dann per WhatsApp an die Gruppe senden.</p>
 </header>
 <main>
   <div class="card head">
@@ -83,6 +90,8 @@ tr.off .wb,tr.off .wb.on{opacity:.45;background:#f2f2f2;border-color:#ccc;color:
     <div class="msg warn" id="hint3">„3 – sehr gern“ geht höchstens <b>3×</b> pro Zeitraum. Nimm erst eine andere 3 weg, wenn du sie tauschen möchtest.</div>
   </div>
 
+  <div class="msg err" id="err"></div>
+
   <div class="card">
     <div class="tools">
       <button type="button" class="reset" id="reset">
@@ -91,11 +100,10 @@ tr.off .wb,tr.off .wb.on{opacity:.45;background:#f2f2f2;border-color:#ccc;color:
       </button>
     </div>
     <table>
-      <thead><tr><th>Tag</th><th>ab wann?</th><th style="text-align:right">wie gern?</th></tr></thead>
+      <thead><tr><th>Tag</th><th>wann?</th><th style="text-align:right">wie gern?</th></tr></thead>
       <tbody id="tb"></tbody>
     </table>
   </div>
-  <div class="msg err" id="err"></div>
   <footer class="copy">© 2026 Benjamin Braun</footer>
 </main>
 
@@ -108,7 +116,12 @@ tr.off .wb,tr.off .wb.on{opacity:.45;background:#f2f2f2;border-color:#ccc;color:
 
 <script>
 const MAX3 = 3;
-const SLOTS = Array.from({length:21},(_,k)=>600+30*k); // 10:00 bis 20:00, halbstündlich
+// Zeiten in Minuten ab 0:00. Index 0 = 10:00 … 28 = 24:00 (30-Minuten-Raster)
+const T0 = 600, STEP = 30, NSLOT = 29;
+const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabc";       // Code-Zeichen je Zeitindex
+const GANZ_VON = 660, GANZ_BIS = 1440;                // ganztags: 11:00 – 24:00
+const VON_OPT = Array.from({length:NSLOT-1},(_,k)=>T0+STEP*k);     // 10:00 … 23:30
+const BIS_OPT = Array.from({length:NSLOT-1},(_,k)=>T0+STEP*(k+1)); // 10:30 … 24:00
 const fmt = m => Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
 const MON = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
@@ -125,21 +138,25 @@ function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.get
 function periodOf(key){const [y,m]=key.split("-").map(Number);const s=periodStart(y,m-1);const e=periodStart(y,m);
   return {start:s,days:Math.round((e-s)/864e5),y,m};}
 
-function load(){try{state=JSON.parse(localStorage.getItem("dp_state3")||"{}");}catch(e){state={};}
+/* Tag: m = 0 nicht verfügbar, 1 ganztags, 2 halbtags; v/b = von/bis in Minuten (nur halbtags); w = Wichtung */
+function load(){try{state=JSON.parse(localStorage.getItem("dp_state4")||"{}");}catch(e){state={};}
   $("name").value=localStorage.getItem("dp_name")||"";}
-function save(){localStorage.setItem("dp_state3",JSON.stringify(state));localStorage.setItem("dp_name",$("name").value.trim());}
-function emptyMonth(n){return {tage:"",days:Array.from({length:n},()=>({h:0,w:2}))};}
+function save(){localStorage.setItem("dp_state4",JSON.stringify(state));localStorage.setItem("dp_name",$("name").value.trim());}
+function emptyMonth(n){return {tage:"",days:Array.from({length:n},()=>({m:0,v:0,b:0,w:2}))};}
 function cur(){const k=$("monat").value,P=periodOf(k);
   if(!state[k]||state[k].days.length!==P.days){state[k]=emptyMonth(P.days);}
   return state[k];}
+function zeiten(d){return d.m===1?[GANZ_VON,GANZ_BIS]:d.m===2?[d.v,d.b]:null;}
+function halbFehlt(d){return d.m===2&&(!d.v||!d.b||d.b<=d.v);}
 
 function initMonths(){const now=new Date();
   for(let i=-1;i<4;i++){const d=new Date(now.getFullYear(),now.getMonth()+i,1);
     const key=d.getFullYear()+"-"+p2(d.getMonth()+1),P=periodOf(key),end=addDays(P.start,P.days-1);
     if(end<new Date(now.getFullYear(),now.getMonth(),now.getDate()))continue;
-    const o=document.createElement("option");o.value=key;
-    o.textContent=MON[d.getMonth()]+" "+d.getFullYear();$("monat").appendChild(o);}
+    const o=document.createElement("option");o.value=key;o.textContent=MON[d.getMonth()]+" "+d.getFullYear();$("monat").appendChild(o);}
   $("monat").selectedIndex=Math.min(1,$("monat").options.length-1);}
+
+function opts(list,ph){return `<option value="0">${ph}</option>`+list.map(m=>`<option value="${m}">${fmt(m)}</option>`).join("");}
 
 function render(){const k=$("monat").value,s=cur(),P=periodOf(k);
   const end=addDays(P.start,P.days-1);
@@ -151,56 +168,72 @@ function render(){const k=$("monat").value,s=cur(),P=periodOf(k);
     const tr=document.createElement("tr");tr.dataset.i=i;
     if(wd===0||wd===6)tr.classList.add("we");
     tr.innerHTML=`<td class="day">${WD[wd]} ${p2(dt.getDate())}.<small>${p2(dt.getDate())}.${p2(dt.getMonth()+1)}.</small></td>
-      <td class="tm"><select data-i="${i}"><option value="0">nicht verfügbar</option>${SLOTS.map(m=>`<option value="${m}">ab ${fmt(m)}</option>`).join("")}</select></td>
+      <td class="tm"><select class="mode" data-i="${i}"><option value="0">nicht verfügbar</option><option value="1">ganztags</option><option value="2">halbtags</option></select>
+        <div class="info"></div></td>
       <td class="w">${[3,2,1].map(v=>`<button type="button" class="wb v${v}" data-i="${i}" data-v="${v}" aria-label="Wunschstufe ${v}">${v}</button>`).join("")}</td>`;
     tb.appendChild(tr);
-    tr.querySelector("select").value=d.h;});
+    const hr=document.createElement("tr");hr.className="halbrow";hr.dataset.h=i;
+    hr.innerHTML=`<td></td><td colspan="2"><div class="halb"><span>von</span><select class="von" data-i="${i}">${opts(VON_OPT,"–")}</select><span>bis</span><select class="bis" data-i="${i}">${opts(BIS_OPT,"–")}</select></div></td>`;
+    tb.appendChild(hr);
+    tr.querySelector(".mode").value=d.m;hr.querySelector(".von").value=d.v||0;hr.querySelector(".bis").value=d.b||0;});
   refresh();}
 
-function refresh(){const s=cur(),n3=s.days.filter(d=>d.h&&d.w===3).length;
-  document.querySelectorAll("#tb tr[data-i]").forEach(tr=>{const i=+tr.dataset.i,d=s.days[i],sel=tr.querySelector("select");
-    tr.classList.toggle("off",!d.h);sel.classList.toggle("na",!d.h);
+function refresh(){const s=cur(),n3=s.days.filter(d=>d.m&&d.w===3).length;
+  document.querySelectorAll("#tb tr[data-i]").forEach(tr=>{const d=s.days[+tr.dataset.i];
+    tr.classList.toggle("off",!d.m);tr.querySelector(".mode").classList.toggle("na",!d.m);
+    tr.querySelector(".info").textContent=d.m===1?fmt(GANZ_VON)+" – "+fmt(GANZ_BIS)+" Uhr":"";
+    const hr=tr.nextElementSibling;hr.classList.toggle("show",d.m===2);tr.classList.toggle("hashalb",d.m===2);
     tr.querySelectorAll(".wb").forEach(b=>{const v=+b.dataset.v;b.classList.toggle("on",d.w===v);
-      b.disabled=!d.h||(v===3&&d.w!==3&&n3>=MAX3);});});
-  const avail=s.days.filter(d=>d.h).length,t=parseInt(s.tage,10);
+      b.disabled=!d.m||(v===3&&d.w!==3&&n3>=MAX3);});});
+  const avail=s.days.filter(d=>d.m).length,t=parseInt(s.tage,10);
   $("counter").innerHTML=`Verfügbar: <b>${avail}</b> Tage &nbsp;·&nbsp; „sehr gern“: <b>${n3} / ${MAX3}</b>`;
   $("hint3").classList.toggle("show",n3>=MAX3);
   $("sum").innerHTML=`${$("monat").selectedOptions[0].textContent}<br>${isNaN(t)?"– ":t+" "}Tage gewünscht · ${avail} verfügbar`;
   save();
   if($("err").classList.contains("show"))validate();}
 
-function validate(){const s=cur(),name=$("name").value.trim(),t=parseInt(s.tage,10),avail=s.days.filter(d=>d.h).length,e=[],max=s.days.length;
+function validate(){const s=cur(),P=periodOf($("monat").value),name=$("name").value.trim(),t=parseInt(s.tage,10),avail=s.days.filter(d=>d.m).length,e=[],max=s.days.length;
   $("name").classList.toggle("bad",!name);$("tage").classList.toggle("bad",isNaN(t)||t<0||t>max);
   if(!name)e.push("Bitte deinen Namen eintragen.");
   if(isNaN(t)||t<0||t>max)e.push(`Bitte eintragen, wie viele Tage du arbeiten möchtest (0–${max}).`);
   if(!avail&&t>0)e.push("Du hast noch keinen Tag als verfügbar eingetragen.");
   if(name&&/[|#]/.test(name))e.push("Der Name darf keine Zeichen | oder # enthalten.");
+  const fehl=[];
+  document.querySelectorAll("#tb tr[data-i]").forEach(tr=>{const i=+tr.dataset.i,d=s.days[i],bad=halbFehlt(d);
+    const hr=tr.nextElementSibling;
+    hr.querySelector(".von").classList.toggle("bad",bad&&(!d.v||d.b<=d.v));
+    hr.querySelector(".bis").classList.toggle("bad",bad&&(!d.b||d.b<=d.v));
+    if(bad){const dt=addDays(P.start,i);fehl.push(`${WD[dt.getDay()]} ${p2(dt.getDate())}.${p2(dt.getMonth()+1)}.`);}});
+  if(fehl.length)e.push(`Bei „halbtags“ bitte „von“ und „bis“ wählen („bis“ muss nach „von“ liegen): ${fehl.join(", ")}`);
   const el=$("err");el.innerHTML=e.join("<br>");el.classList.toggle("show",e.length>0);
   return e.length===0;}
 
-function resetForm(){
-  if(!confirm("Formular leeren?\n\nName und Wunschtage werden gelöscht, alle Tage auf „nicht verfügbar“ und alle Wunschstufen auf 2 gesetzt."))return;
-  const k=$("monat").value;
-  state[k]=emptyMonth(periodOf(k).days);
-  $("name").value="";
-  $("name").classList.remove("bad");$("tage").classList.remove("bad");
-  $("err").classList.remove("show");$("err").innerHTML="";
-  render();
-  window.scrollTo({top:0,behavior:"smooth"});
-  toast("Formular geleert");}
-
+/* Code DP3: je Tag "-" oder 3 Zeichen: von, bis (ALPHA-Index), Wichtung */
 function code(){const s=cur(),P=periodOf($("monat").value);
-  const days=s.days.map(d=>d.h?String.fromCharCode(65+(d.h-600)/30)+d.w:"-").join("");
-  return `#DP2|${iso(P.start)}|${$("name").value.trim()}|${parseInt(s.tage,10)}|${days}#`;}
+  const days=s.days.map(d=>{const z=zeiten(d);if(!z)return "-";
+    return ALPHA[(z[0]-T0)/STEP]+ALPHA[(z[1]-T0)/STEP]+d.w;}).join("");
+  return `#DP3|${iso(P.start)}|${$("name").value.trim()}|${parseInt(s.tage,10)}|${days}#`;}
 
-function message(){const s=cur(),avail=s.days.filter(d=>d.h).length,P=periodOf($("monat").value);
+function message(){const s=cur(),avail=s.days.filter(d=>d.m).length,P=periodOf($("monat").value);
   return `📅 Verfügbarkeit ${$("name").value.trim()} – ${MON[P.m-1]} ${P.y}\n`+
          `${parseInt(s.tage,10)} Tage gewünscht, ${avail} Tage verfügbar\n\n${code()}`;}
 
+function resetForm(){
+  if(!confirm("Formular leeren?\n\nName und Wunschtage werden gelöscht, alle Tage auf „nicht verfügbar“ und alle Wunschstufen auf 2 gesetzt."))return;
+  const k=$("monat").value;state[k]=emptyMonth(periodOf(k).days);
+  $("name").value="";$("name").classList.remove("bad");$("tage").classList.remove("bad");
+  $("err").classList.remove("show");$("err").innerHTML="";
+  render();window.scrollTo({top:0,behavior:"smooth"});toast("Formular geleert");}
+
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200);}
 
-document.addEventListener("change",e=>{if(e.target.matches("#tb select")){const d=cur().days[+e.target.dataset.i];d.h=+e.target.value;
-    if(d.h&&d.w===3&&cur().days.filter(x=>x.h&&x.w===3).length>MAX3)d.w=2;refresh();}});
+document.addEventListener("change",e=>{const el=e.target,i=+el.dataset.i;if(isNaN(i))return;const d=cur().days[i];
+  if(el.classList.contains("mode")){d.m=+el.value;
+    if(d.m&&d.w===3&&cur().days.filter(x=>x.m&&x.w===3).length>MAX3)d.w=2;}
+  else if(el.classList.contains("von"))d.v=+el.value;
+  else if(el.classList.contains("bis"))d.b=+el.value;
+  else return;
+  refresh();});
 document.addEventListener("click",e=>{const b=e.target.closest(".wb");if(!b||b.disabled)return;
   cur().days[+b.dataset.i].w=+b.dataset.v;refresh();});
 $("monat").addEventListener("change",render);
@@ -209,7 +242,7 @@ $("name").addEventListener("input",()=>{save();if($("err").classList.contains("s
 $("reset").addEventListener("click",resetForm);
 $("send").addEventListener("click",()=>{if(!validate()){$("err").scrollIntoView({behavior:"smooth",block:"center"});return;}
   window.location.href="https://wa.me/?text="+encodeURIComponent(message());});
-$("copy").addEventListener("click",async()=>{if(!validate())return;
+$("copy").addEventListener("click",async()=>{if(!validate()){$("err").scrollIntoView({behavior:"smooth",block:"center"});return;}
   try{await navigator.clipboard.writeText(message());toast("Kopiert – jetzt in der Gruppe einfügen");}
   catch(e){prompt("Text kopieren:",message());}});
 
