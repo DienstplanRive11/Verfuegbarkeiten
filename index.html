@@ -40,7 +40,6 @@ td.day small{display:block;font-size:11px;color:var(--mut);font-weight:400}
 tr.we td.day small{color:var(--td)}
 td.tm select{width:100%;border:1px solid #c8c8c8;border-radius:6px;padding:7px 4px;background:#fff;font-size:14px}
 td.tm select.na{color:#999;background:#f6f6f6}
-td.tm .info{font-size:11px;color:var(--td);margin-top:3px;padding-left:2px}
 tr.halbrow{display:none}tr.halbrow.show{display:table-row}
 tr.hashalb td{border-bottom:none}
 tr.halbrow td{padding-top:0}
@@ -117,11 +116,11 @@ tr.off .wb,tr.off .wb.on{opacity:.45;background:#f2f2f2;border-color:#ccc;color:
 <script>
 const MAX3 = 3;
 // Zeiten in Minuten ab 0:00. Index 0 = 10:00 … 28 = 24:00 (30-Minuten-Raster)
-const T0 = 600, STEP = 30, NSLOT = 29;
+const T0 = 600, STEP = 30, T_ENDE = 1440;
 const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabc";       // Code-Zeichen je Zeitindex
-const GANZ_VON = 660, GANZ_BIS = 1440;                // ganztags: 11:00 – 24:00
-const VON_OPT = Array.from({length:NSLOT-1},(_,k)=>T0+STEP*k);     // 10:00 … 23:30
-const BIS_OPT = Array.from({length:NSLOT-1},(_,k)=>T0+STEP*(k+1)); // 10:30 … 24:00
+const GANZ_VON = T0, GANZ_BIS = T_ENDE;               // ganztags: 10:00 – 24:00
+const VON_OPT = Array.from({length:27},(_,k)=>T0+STEP*(k+1));   // 10:30 … 23:30 (10:00 = "Anfang")
+const BIS_OPT = Array.from({length:27},(_,k)=>T0+STEP*(k+1));   // 10:30 … 23:30 (24:00 = "Ende")
 const fmt = m => Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
 const MON = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
@@ -139,15 +138,15 @@ function periodOf(key){const [y,m]=key.split("-").map(Number);const s=periodStar
   return {start:s,days:Math.round((e-s)/864e5),y,m};}
 
 /* Tag: m = 0 nicht verfügbar, 1 ganztags, 2 halbtags; v/b = von/bis in Minuten (nur halbtags); w = Wichtung */
-function load(){try{state=JSON.parse(localStorage.getItem("dp_state4")||"{}");}catch(e){state={};}
+function load(){try{state=JSON.parse(localStorage.getItem("dp_state5")||"{}");}catch(e){state={};}
   $("name").value=localStorage.getItem("dp_name")||"";}
-function save(){localStorage.setItem("dp_state4",JSON.stringify(state));localStorage.setItem("dp_name",$("name").value.trim());}
-function emptyMonth(n){return {tage:"",days:Array.from({length:n},()=>({m:0,v:0,b:0,w:2}))};}
+function save(){localStorage.setItem("dp_state5",JSON.stringify(state));localStorage.setItem("dp_name",$("name").value.trim());}
+function emptyMonth(n){return {tage:"",days:Array.from({length:n},()=>({m:0,v:T0,b:T_ENDE,w:2}))};}
 function cur(){const k=$("monat").value,P=periodOf(k);
   if(!state[k]||state[k].days.length!==P.days){state[k]=emptyMonth(P.days);}
   return state[k];}
 function zeiten(d){return d.m===1?[GANZ_VON,GANZ_BIS]:d.m===2?[d.v,d.b]:null;}
-function halbFehlt(d){return d.m===2&&(!d.v||!d.b||d.b<=d.v);}
+function halbFehlt(d){return d.m===2&&!(d.b>d.v);}
 
 function initMonths(){const now=new Date();
   for(let i=-1;i<4;i++){const d=new Date(now.getFullYear(),now.getMonth()+i,1);
@@ -156,7 +155,8 @@ function initMonths(){const now=new Date();
     const o=document.createElement("option");o.value=key;o.textContent=MON[d.getMonth()]+" "+d.getFullYear();$("monat").appendChild(o);}
   $("monat").selectedIndex=Math.min(1,$("monat").options.length-1);}
 
-function opts(list,ph){return `<option value="0">${ph}</option>`+list.map(m=>`<option value="${m}">${fmt(m)}</option>`).join("");}
+const VON_HTML=`<option value="${T0}">Anfang</option>`+VON_OPT.map(m=>`<option value="${m}">${fmt(m)}</option>`).join("");
+const BIS_HTML=BIS_OPT.map(m=>`<option value="${m}">${fmt(m)}</option>`).join("")+`<option value="${T_ENDE}">Ende</option>`;
 
 function render(){const k=$("monat").value,s=cur(),P=periodOf(k);
   const end=addDays(P.start,P.days-1);
@@ -168,20 +168,18 @@ function render(){const k=$("monat").value,s=cur(),P=periodOf(k);
     const tr=document.createElement("tr");tr.dataset.i=i;
     if(wd===0||wd===6)tr.classList.add("we");
     tr.innerHTML=`<td class="day">${WD[wd]} ${p2(dt.getDate())}.<small>${p2(dt.getDate())}.${p2(dt.getMonth()+1)}.</small></td>
-      <td class="tm"><select class="mode" data-i="${i}"><option value="0">nicht verfügbar</option><option value="1">ganztags</option><option value="2">halbtags</option></select>
-        <div class="info"></div></td>
+      <td class="tm"><select class="mode" data-i="${i}"><option value="0">nicht verfügbar</option><option value="1">ganztags</option><option value="2">halbtags</option></select></td>
       <td class="w">${[3,2,1].map(v=>`<button type="button" class="wb v${v}" data-i="${i}" data-v="${v}" aria-label="Wunschstufe ${v}">${v}</button>`).join("")}</td>`;
     tb.appendChild(tr);
     const hr=document.createElement("tr");hr.className="halbrow";hr.dataset.h=i;
-    hr.innerHTML=`<td></td><td colspan="2"><div class="halb"><span>von</span><select class="von" data-i="${i}">${opts(VON_OPT,"–")}</select><span>bis</span><select class="bis" data-i="${i}">${opts(BIS_OPT,"–")}</select></div></td>`;
+    hr.innerHTML=`<td></td><td colspan="2"><div class="halb"><span>von</span><select class="von" data-i="${i}">${VON_HTML}</select><span>bis</span><select class="bis" data-i="${i}">${BIS_HTML}</select></div></td>`;
     tb.appendChild(hr);
-    tr.querySelector(".mode").value=d.m;hr.querySelector(".von").value=d.v||0;hr.querySelector(".bis").value=d.b||0;});
+    tr.querySelector(".mode").value=d.m;hr.querySelector(".von").value=d.v||T0;hr.querySelector(".bis").value=d.b||T_ENDE;});
   refresh();}
 
 function refresh(){const s=cur(),n3=s.days.filter(d=>d.m&&d.w===3).length;
   document.querySelectorAll("#tb tr[data-i]").forEach(tr=>{const d=s.days[+tr.dataset.i];
     tr.classList.toggle("off",!d.m);tr.querySelector(".mode").classList.toggle("na",!d.m);
-    tr.querySelector(".info").textContent=d.m===1?fmt(GANZ_VON)+" – "+fmt(GANZ_BIS)+" Uhr":"";
     const hr=tr.nextElementSibling;hr.classList.toggle("show",d.m===2);tr.classList.toggle("hashalb",d.m===2);
     tr.querySelectorAll(".wb").forEach(b=>{const v=+b.dataset.v;b.classList.toggle("on",d.w===v);
       b.disabled=!d.m||(v===3&&d.w!==3&&n3>=MAX3);});});
@@ -201,10 +199,9 @@ function validate(){const s=cur(),P=periodOf($("monat").value),name=$("name").va
   const fehl=[];
   document.querySelectorAll("#tb tr[data-i]").forEach(tr=>{const i=+tr.dataset.i,d=s.days[i],bad=halbFehlt(d);
     const hr=tr.nextElementSibling;
-    hr.querySelector(".von").classList.toggle("bad",bad&&(!d.v||d.b<=d.v));
-    hr.querySelector(".bis").classList.toggle("bad",bad&&(!d.b||d.b<=d.v));
+    hr.querySelector(".von").classList.toggle("bad",bad);hr.querySelector(".bis").classList.toggle("bad",bad);
     if(bad){const dt=addDays(P.start,i);fehl.push(`${WD[dt.getDay()]} ${p2(dt.getDate())}.${p2(dt.getMonth()+1)}.`);}});
-  if(fehl.length)e.push(`Bei „halbtags“ bitte „von“ und „bis“ wählen („bis“ muss nach „von“ liegen): ${fehl.join(", ")}`);
+  if(fehl.length)e.push(`Bei „halbtags“ muss „bis“ nach „von“ liegen: ${fehl.join(", ")}`);
   const el=$("err");el.innerHTML=e.join("<br>");el.classList.toggle("show",e.length>0);
   return e.length===0;}
 
@@ -229,6 +226,7 @@ function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");set
 
 document.addEventListener("change",e=>{const el=e.target,i=+el.dataset.i;if(isNaN(i))return;const d=cur().days[i];
   if(el.classList.contains("mode")){d.m=+el.value;
+    if(d.m===2){d.v=T0;d.b=T_ENDE;const hr=el.closest("tr").nextElementSibling;hr.querySelector(".von").value=T0;hr.querySelector(".bis").value=T_ENDE;}
     if(d.m&&d.w===3&&cur().days.filter(x=>x.m&&x.w===3).length>MAX3)d.w=2;}
   else if(el.classList.contains("von"))d.v=+el.value;
   else if(el.classList.contains("bis"))d.b=+el.value;
