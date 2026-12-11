@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="de">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="robots" content="noindex">
 <title>Meine Schichten</title>
 <style>
-:root{--t:#008b8b;--td:#006b6b;--tl:#e0f2f2;--bg:#eef6f6;--txt:#242424;--mut:#6b6b6b}
+:root{--t:#008b8b;--td:#006b6b;--tl:#e0f2f2;--bg:#eef6f6;--txt:#242424;--mut:#6b6b6b;--err:#c4314b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:15px}
 header{background:linear-gradient(135deg,var(--t),#00a3a3);color:#fff;padding:18px 16px 54px}
@@ -16,9 +16,12 @@ main{max-width:520px;margin:-40px auto 0;padding:0 10px 30px}
 .card{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
 .who{font-size:18px;font-weight:700;color:var(--td)}
 .sub{font-size:13px;color:var(--mut);margin-top:2px}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:none;border-radius:8px;padding:13px 16px;font-weight:600;font-size:16px;cursor:pointer;background:var(--t);color:#fff;margin-top:12px;text-decoration:none}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:none;border-radius:8px;padding:13px 16px;font-weight:600;font-size:16px;cursor:pointer;background:var(--t);color:#fff;margin-top:12px;text-decoration:none;font-family:inherit}
+.btn.wa{background:#25d366}
+.btn:disabled{opacity:.5}
 .hint{font-size:12px;color:var(--mut);margin-top:8px;line-height:1.45}
 .warn{background:#fff4ce;border-left:4px solid #f2c811;padding:8px 10px;border-radius:6px;font-size:12.5px;margin-top:10px;line-height:1.45}
+.err{background:#fde7ea;border-left:4px solid var(--err);padding:10px 12px;border-radius:6px;font-size:14px;margin-top:10px}
 table{width:100%;border-collapse:collapse}
 tr.kw td{background:var(--tl);color:var(--td);font-weight:700;font-size:12px;padding:6px 8px}
 tr.kw:not(:first-child) td{border-top:8px solid #fff}
@@ -27,15 +30,23 @@ td.day{font-weight:700;width:96px;white-space:nowrap}
 td.day small{display:block;font-weight:400;font-size:11px;color:var(--mut)}
 tr.we td.day{color:var(--td)}
 td.time{font-size:15px}
+.acts{display:flex;gap:6px;margin-top:6px}
+.mini{border:1px solid #c8c8c8;background:#fff;color:#444;border-radius:6px;padding:4px 9px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 td.g{text-align:right;width:44px}
 .gbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid #c8c8c8;background:#fff;text-decoration:none}
-.err{background:#fde7ea;border-left:4px solid #c4314b;padding:10px 12px;border-radius:6px;font-size:14px}
+.shift{border:1px solid var(--tl);background:#f6fbfb;border-radius:8px;padding:10px 12px;margin-top:8px}
+.shift b{color:var(--td)}
+.shift .lbl{font-size:12px;color:var(--mut)}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 4px}
+input,select{font:inherit;color:var(--txt);width:100%;border:1px solid #c8c8c8;border-radius:6px;padding:9px 10px;background:#fff}
+.row2{display:flex;gap:8px}.row2>*{flex:1;min-width:0}
+.bad{border-color:var(--err)!important;background:#fff5f6!important}
 .copy{text-align:center;font-size:12px;color:var(--mut);margin:18px 0 8px}
 </style>
 </head>
 <body>
 <header>
-  <h1>Meine Schichten</h1>
+  <h1 id="h1">Meine Schichten</h1>
   <p id="head">Schichten in den eigenen Kalender übernehmen</p>
 </header>
 <main id="main"></main>
@@ -44,13 +55,25 @@ const ERINNERUNG_MIN = 60;            // Erinnerung vor Schichtbeginn (in der Ka
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
 const WDL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const p2=n=>String(n).padStart(2,"0");
+const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const CAL='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#006b6b" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 const DL='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+const FOOT='<footer class="copy">© 2026 Benjamin Braun</footer>';
+const BASE=location.origin+location.pathname;
 
 const UA=navigator.userAgent;
 const IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const INAPP=/WhatsApp|FBAN|FBAV|Instagram|; wv\)/i.test(UA);
+
+/* ---------- Schicht-Hilfen: Schicht = {d:"JJJJMMTT", v:"HHMM", b:"HHMM"} ---------- */
+function sDate(s){return new Date(+s.d.slice(0,4),+s.d.slice(4,6)-1,+s.d.slice(6,8));}
+function hm(x){return +x.slice(0,2)+":"+x.slice(2);}
+function sText(s){const d=sDate(s);return `${WD[d.getDay()]} ${p2(d.getDate())}.${p2(d.getMonth()+1)}., ${hm(s.v)}–${hm(s.b)} Uhr`;}
+function sValid(s){return s&&/^\d{8}$/.test(s.d)&&/^\d{4}$/.test(s.v)&&/^\d{4}$/.test(s.b)&&s.b>s.v;}
+function wa(text){location.href="https://wa.me/?text="+encodeURIComponent(text);}
+function cleanName(n){return String(n||"").replace(/[|#&=]/g,"").trim();}
+function myName(){return localStorage.getItem("dp_name")||"";}
 
 function parse(){
   const q=new URLSearchParams(location.hash.slice(1));
@@ -63,10 +86,10 @@ function parse(){
     const start=new Date(y,mo-1,d,h1,m1);
     const end=new Date(y,mo-1,d,0,0); end.setMinutes(h2*60+m2);   // 24:00 -> 0:00 Folgetag
     if(end<=start) end.setTime(start.getTime()+3600e3);
-    list.push({start,end,h1,m1,h2,m2,key:`${y}${p2(mo)}${p2(d)}`});
+    list.push({start,end,h1,m1,h2,m2,key:`${y}${p2(mo)}${p2(d)}`,raw:{d:`${y}${p2(mo)}${p2(d)}`,v:p2(h1)+p2(m1),b:p2(h2)+p2(m2)}});
   }
   list.sort((a,b)=>a.start-b.start);
-  return {r,n,p,list};
+  return {r,n,p,list,q};
 }
 
 function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);
@@ -89,23 +112,12 @@ function buildIcs(D){
     "END:VTIMEZONE"];
   for(const e of D.list){
     const uid=e.key+"-"+slug(D.n)+"-"+slug(D.r)+"@dienstplan";   // ein Dienst je Person und Tag
-    L.push("BEGIN:VEVENT",
-      "UID:"+uid,
-      "DTSTAMP:"+stamp,
-      "SEQUENCE:"+seq,
-      "DTSTART;TZID=Europe/Berlin:"+loc(e.start),
-      "DTEND;TZID=Europe/Berlin:"+loc(e.end),
-      "SUMMARY:"+icsText(title),
-      "LOCATION:"+icsText(D.r),
-      "DESCRIPTION:"+icsText("Dienstplan "+D.p+" – "+D.n),
+    L.push("BEGIN:VEVENT","UID:"+uid,"DTSTAMP:"+stamp,"SEQUENCE:"+seq,
+      "DTSTART;TZID=Europe/Berlin:"+loc(e.start),"DTEND;TZID=Europe/Berlin:"+loc(e.end),
+      "SUMMARY:"+icsText(title),"LOCATION:"+icsText(D.r),"DESCRIPTION:"+icsText("Dienstplan "+D.p+" – "+D.n),
       "STATUS:CONFIRMED","TRANSP:OPAQUE",
-      "BEGIN:VALARM",
-      "UID:"+uid.replace("@","-alarm@"),
-      "X-WR-ALARMUID:"+uid.replace("@","-alarm@"),
-      "ACTION:DISPLAY",
-      "DESCRIPTION:"+icsText(title),
-      "TRIGGER;RELATED=START:-PT"+ERINNERUNG_MIN+"M",
-      "END:VALARM",
+      "BEGIN:VALARM","UID:"+uid.replace("@","-alarm@"),"X-WR-ALARMUID:"+uid.replace("@","-alarm@"),
+      "ACTION:DISPLAY","DESCRIPTION:"+icsText(title),"TRIGGER;RELATED=START:-PT"+ERINNERUNG_MIN+"M","END:VALARM",
       "END:VEVENT");
   }
   L.push("END:VCALENDAR");
@@ -123,27 +135,43 @@ function download(D){
   const file=("Schichten_"+D.n+"_"+D.p).replace(/[^\wäöüÄÖÜß-]+/g,"_")+".ics";
   const blob=new Blob([ics],{type:"text/calendar;charset=utf-8"});
   const url=URL.createObjectURL(blob);
-  if(IOS){ location.href=url; }          // Safari zeigt die Kalendervorschau mit „Alle hinzufügen“
-  else{
-    const a=document.createElement("a");a.href=url;a.download=file;document.body.appendChild(a);a.click();a.remove();
-  }
+  if(IOS){ location.href=url; }
+  else{const a=document.createElement("a");a.href=url;a.download=file;document.body.appendChild(a);a.click();a.remove();}
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
-function render(){
-  const D=parse(),main=document.getElementById("main");
+/* ---------- Links für Abgabe und Tausch ---------- */
+function linkAngebot(art,D,s){
+  const q=new URLSearchParams({a:art,r:D.r,n:D.n,d:s.d,v:s.v,b:s.b});
+  return BASE+"#"+q.toString();
+}
+function abgeben(D,s){
+  if(!confirm(`Schicht ${sText(s)} abgeben?\n\nIn der Gruppe erscheint ein Link, über den jemand die Schicht übernehmen kann. Bis dahin bleibt sie deine Schicht.`))return;
+  wa(`🙋 ${D.n} gibt eine Schicht ab:\n${sText(s)} (${D.r})\n\nWer übernimmt? Hier tippen:\n${linkAngebot("ab",D,s)}`);
+}
+function tauschen(D,s){
+  if(!confirm(`Schicht ${sText(s)} zum Tausch anbieten?\n\nIn der Gruppe erscheint ein Link. Wer tauschen möchte, bietet dir eine seiner Schichten an – du bestätigst danach.`))return;
+  wa(`🔄 ${D.n} möchte eine Schicht tauschen:\n${sText(s)} (${D.r})\n\nWer tauscht? Hier tippen:\n${linkAngebot("ts",D,s)}`);
+}
+
+/* ---------- Seite: eigene Schichten ---------- */
+function renderPlan(D){
+  const main=$("main");
   if(!D.n||!D.list.length){
-    main.innerHTML='<div class="card"><div class="err">Dieser Link enthält keine Schichten. Bitte den Link aus der WhatsApp-Nachricht vollständig öffnen.</div></div><footer class="copy">© 2026 Benjamin Braun</footer>';
+    main.innerHTML='<div class="card"><div class="err">Dieser Link enthält keine Schichten. Bitte den Link aus der WhatsApp-Nachricht vollständig öffnen.</div></div>'+FOOT;
     return;}
-  document.getElementById("head").textContent=D.r+" · "+D.p;
+  // eigene Schichten merken (für spätere Tausch-Angebote)
+  try{localStorage.setItem("dp_name",D.n);localStorage.setItem("dp_meine",JSON.stringify({n:D.n,r:D.r,list:D.list.map(e=>e.raw)}));}catch(e){}
+  $("head").textContent=D.r+" · "+D.p;
   let rows="",lastKw=null;
-  for(const e of D.list){
+  D.list.forEach((e,i)=>{
     const d=e.start,kw=isoWeek(d),we=d.getDay()===0||d.getDay()===6;
     if(kw!==lastKw){rows+=`<tr class="kw"><td colspan="3">KW ${kw}</td></tr>`;lastKw=kw;}
     rows+=`<tr class="${we?"we":""}"><td class="day">${WD[d.getDay()]} ${p2(d.getDate())}.${p2(d.getMonth()+1)}.<small>${WDL[d.getDay()]}</small></td>
-      <td class="time">${e.h1}:${p2(e.m1)} – ${e.h2}:${p2(e.m2)} Uhr</td>
+      <td class="time">${e.h1}:${p2(e.m1)} – ${e.h2}:${p2(e.m2)} Uhr
+        <div class="acts"><button class="mini" data-ab="${i}">Abgeben</button><button class="mini" data-ts="${i}">Tauschen</button></div></td>
       <td class="g"><a class="gbtn" href="${esc(googleLink(D,e))}" target="_blank" rel="noopener" title="Zu Google Kalender" aria-label="Zu Google Kalender">${CAL}</a></td></tr>`;
-  }
+  });
   const inapp=INAPP?`<div class="warn"><b>Tipp:</b> Öffne diesen Link im normalen Browser (Safari bzw. Chrome). Im WhatsApp-Browser funktioniert das Speichern oft nicht.</div>`:"";
   main.innerHTML=`
   <div class="card">
@@ -151,12 +179,107 @@ function render(){
     <div class="sub">${D.list.length} ${D.list.length===1?"Schicht":"Schichten"} · ${esc(D.r)} · ${esc(D.p)}</div>
     <button class="btn" id="dl">${DL} Alle in Kalender speichern</button>
     <div class="hint">iPhone: „Alle hinzufügen“ antippen. Android: heruntergeladene Datei öffnen und Kalender wählen.<br>
-    Nur Google Kalender? Dann bei jeder Schicht auf das Kalender-Symbol tippen.</div>
+    Nur Google Kalender? Dann bei jeder Schicht auf das Kalender-Symbol tippen.<br>
+    Du kannst nicht? Bei der Schicht auf „Abgeben“ oder „Tauschen“ tippen.</div>
     ${inapp}
   </div>
-  <div class="card"><table><tbody>${rows}</tbody></table></div>
-  <footer class="copy">© 2026 Benjamin Braun</footer>`;
-  document.getElementById("dl").addEventListener("click",()=>download(D));
+  <div class="card"><table><tbody>${rows}</tbody></table></div>${FOOT}`;
+  $("dl").addEventListener("click",()=>download(D));
+  main.querySelectorAll("[data-ab]").forEach(b=>b.addEventListener("click",()=>abgeben(D,D.list[+b.dataset.ab].raw)));
+  main.querySelectorAll("[data-ts]").forEach(b=>b.addEventListener("click",()=>tauschen(D,D.list[+b.dataset.ts].raw)));
+}
+
+/* ---------- Auswahl einer eigenen Schicht (für Tausch) ---------- */
+const ZEITEN=Array.from({length:29},(_,k)=>{const m=600+30*k;return p2(Math.floor(m/60))+p2(m%60);});
+function eigeneSchichtFeld(nameFeld){
+  let meine=null;try{meine=JSON.parse(localStorage.getItem("dp_meine")||"null");}catch(e){}
+  const opts=(meine&&meine.list||[]).filter(sValid).map((s,i)=>`<option value="${i}">${sText(s)}</option>`).join("");
+  return {html:`
+    <label for="eig">Deine Schicht, die du dafür abgibst</label>
+    <select id="eig">${opts}<option value="x">andere Schicht eingeben …</option></select>
+    <div id="manuell" style="display:${opts?"none":"block"}">
+      <label for="mdat">Datum</label><input type="date" id="mdat">
+      <div class="row2"><div><label for="mv">von</label><select id="mv">${ZEITEN.slice(0,-1).map(z=>`<option value="${z}">${hm(z)}</option>`).join("")}</select></div>
+      <div><label for="mb">bis</label><select id="mb">${ZEITEN.slice(1).map(z=>`<option value="${z}" ${z==="2400"?"selected":""}>${hm(z)}</option>`).join("")}</select></div></div>
+    </div>`,
+  init(){ if(!opts)$("eig").value="x";
+    $("eig").addEventListener("change",()=>{$("manuell").style.display=$("eig").value==="x"?"block":"none";});},
+  get(){ if($("eig").value!=="x")return meine.list[+$("eig").value];
+    const dv=$("mdat").value; if(!dv)return null;
+    return {d:dv.replace(/-/g,""),v:$("mv").value,b:$("mb").value};}};
+}
+
+/* ---------- Seite: Schicht übernehmen (a=ab) ---------- */
+function renderUebernehmen(q){
+  const r=q.get("r")||"",geber=q.get("n")||"",s={d:q.get("d"),v:q.get("v"),b:q.get("b")};
+  $("h1").textContent="Schicht übernehmen";$("head").textContent=r;
+  if(!sValid(s)||!geber){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
+  $("main").innerHTML=`<div class="card">
+    <div class="shift"><div class="lbl">${esc(geber)} gibt ab:</div><b>${sText(s)}</b></div>
+    <label for="nm">Dein Name</label><input id="nm" value="${esc(myName())}" placeholder="Vorname">
+    <div class="err" id="e" style="display:none"></div>
+    <button class="btn wa" id="go">Ich übernehme – in die Gruppe senden</button>
+    <div class="hint">Die Schicht gehört dir, sobald der Planer die Nachricht übernommen hat. Danach bekommst du einen neuen Kalender-Link.</div>
+  </div>${FOOT}`;
+  $("go").addEventListener("click",()=>{
+    const n=cleanName($("nm").value);
+    if(!n){$("e").textContent="Bitte deinen Namen eintragen.";$("e").style.display="block";$("nm").classList.add("bad");return;}
+    if(n.toLowerCase()===geber.toLowerCase()){$("e").textContent="Du kannst deine eigene Schicht nicht übernehmen.";$("e").style.display="block";return;}
+    localStorage.setItem("dp_name",n);
+    wa(`✅ ${n} übernimmt von ${geber}:\n${sText(s)} (${r})\n\n#AB1|${s.d}|${s.v}|${s.b}|${geber}|${n}#`);
+  });
+}
+
+/* ---------- Seite: Tausch anbieten (a=ts) ---------- */
+function renderTauschAngebot(q){
+  const r=q.get("r")||"",a=q.get("n")||"",s1={d:q.get("d"),v:q.get("v"),b:q.get("b")};
+  $("h1").textContent="Schicht tauschen";$("head").textContent=r;
+  if(!sValid(s1)||!a){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
+  const F=eigeneSchichtFeld();
+  $("main").innerHTML=`<div class="card">
+    <div class="shift"><div class="lbl">${esc(a)} möchte tauschen und gibt ab:</div><b>${sText(s1)}</b></div>
+    <label for="nm">Dein Name</label><input id="nm" value="${esc(myName())}" placeholder="Vorname">
+    ${F.html}
+    <div class="err" id="e" style="display:none"></div>
+    <button class="btn wa" id="go">Tausch anbieten – in die Gruppe senden</button>
+    <div class="hint">${esc(a)} bekommt einen Link und muss den Tausch bestätigen.</div>
+  </div>${FOOT}`;
+  F.init();
+  $("go").addEventListener("click",()=>{
+    const n=cleanName($("nm").value),s2=F.get(),e=[];
+    if(!n)e.push("Bitte deinen Namen eintragen.");
+    if(n&&n.toLowerCase()===a.toLowerCase())e.push("Du kannst nicht mit dir selbst tauschen.");
+    if(!sValid(s2))e.push("Bitte deine Schicht angeben („bis“ muss nach „von“ liegen).");
+    if(e.length){$("e").innerHTML=e.join("<br>");$("e").style.display="block";return;}
+    localStorage.setItem("dp_name",n);
+    const q2=new URLSearchParams({a:"tv",r,n1:a,d1:s1.d,v1:s1.v,b1:s1.b,n2:n,d2:s2.d,v2:s2.v,b2:s2.b});
+    wa(`🔄 ${n} bietet ${a} einen Tausch an:\n${n} übernimmt ${sText(s1)}\n${a} übernimmt ${sText(s2)}\n\n${a}, zum Bestätigen hier tippen:\n${BASE}#${q2.toString()}`);
+  });
+}
+
+/* ---------- Seite: Tausch bestätigen (a=tv) ---------- */
+function renderTauschBestaetigen(q){
+  const r=q.get("r")||"",a=q.get("n1")||"",b=q.get("n2")||"";
+  const s1={d:q.get("d1"),v:q.get("v1"),b:q.get("b1")},s2={d:q.get("d2"),v:q.get("v2"),b:q.get("b2")};
+  $("h1").textContent="Tausch bestätigen";$("head").textContent=r;
+  if(!sValid(s1)||!sValid(s2)||!a||!b){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
+  $("main").innerHTML=`<div class="card">
+    <div class="shift"><div class="lbl">${esc(b)} übernimmt von ${esc(a)}:</div><b>${sText(s1)}</b></div>
+    <div class="shift"><div class="lbl">${esc(a)} übernimmt von ${esc(b)}:</div><b>${sText(s2)}</b></div>
+    <button class="btn wa" id="go">Ich bin ${esc(a)} – Tausch bestätigen</button>
+    <div class="hint">Nur ${esc(a)} sollte bestätigen. Der Tausch gilt, sobald der Planer die Nachricht übernommen hat.</div>
+  </div>${FOOT}`;
+  $("go").addEventListener("click",()=>{
+    wa(`✅ Tausch bestätigt (${r}):\n${b} übernimmt ${sText(s1)}\n${a} übernimmt ${sText(s2)}\n\n#TS1|${s1.d}|${s1.v}|${s1.b}|${a}|${s2.d}|${s2.v}|${s2.b}|${b}#`);
+  });
+}
+
+function render(){
+  const D=parse(),art=D.q.get("a");
+  if(art==="ab")return renderUebernehmen(D.q);
+  if(art==="ts")return renderTauschAngebot(D.q);
+  if(art==="tv")return renderTauschBestaetigen(D.q);
+  renderPlan(D);
 }
 window.addEventListener("hashchange",render);
 render();
