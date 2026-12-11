@@ -59,6 +59,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const CAL='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#006b6b" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 const DL='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+// Restaurant -> Kürzel im WhatsApp-Code (muss zum Dienstplan passen)
+const KUERZEL={"felsenpavillon":"FP","marie-hedwig":"MH"};
+function kz(r){return KUERZEL[String(r||"").trim().toLowerCase()]||"";}
 const FOOT='<footer class="copy">© 2026 Benjamin Braun</footer>';
 const BASE=location.origin+location.pathname;
 
@@ -146,10 +149,12 @@ function linkAngebot(art,D,s){
   return BASE+"#"+q.toString();
 }
 function abgeben(D,s){
+  if(!kz(D.r)){alert("Unbekanntes Restaurant „"+D.r+"“ – bitte beim Planer melden.");return;}
   if(!confirm(`Schicht ${sText(s)} abgeben?\n\nIn der Gruppe erscheint ein Link, über den jemand die Schicht übernehmen kann. Bis dahin bleibt sie deine Schicht.`))return;
   wa(`🙋 ${D.n} gibt eine Schicht ab:\n${sText(s)} (${D.r})\n\nWer übernimmt? Hier tippen:\n${linkAngebot("ab",D,s)}`);
 }
 function tauschen(D,s){
+  if(!kz(D.r)){alert("Unbekanntes Restaurant „"+D.r+"“ – bitte beim Planer melden.");return;}
   if(!confirm(`Schicht ${sText(s)} zum Tausch anbieten?\n\nIn der Gruppe erscheint ein Link. Wer tauschen möchte, bietet dir eine seiner Schichten an – du bestätigst danach.`))return;
   wa(`🔄 ${D.n} möchte eine Schicht tauschen:\n${sText(s)} (${D.r})\n\nWer tauscht? Hier tippen:\n${linkAngebot("ts",D,s)}`);
 }
@@ -213,7 +218,7 @@ function eigeneSchichtFeld(nameFeld){
 function renderUebernehmen(q){
   const r=q.get("r")||"",geber=q.get("n")||"",s={d:q.get("d"),v:q.get("v"),b:q.get("b")};
   $("h1").textContent="Schicht übernehmen";$("head").textContent=r;
-  if(!sValid(s)||!geber){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
+  if(!sValid(s)||!geber||!kz(r)){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
   $("main").innerHTML=`<div class="card">
     <div class="shift"><div class="lbl">${esc(geber)} gibt ab:</div><b>${sText(s)}</b></div>
     <label for="nm">Dein Name</label><input id="nm" value="${esc(myName())}" placeholder="Vorname">
@@ -226,7 +231,7 @@ function renderUebernehmen(q){
     if(!n){$("e").textContent="Bitte deinen Namen eintragen.";$("e").style.display="block";$("nm").classList.add("bad");return;}
     if(n.toLowerCase()===geber.toLowerCase()){$("e").textContent="Du kannst deine eigene Schicht nicht übernehmen.";$("e").style.display="block";return;}
     localStorage.setItem("dp_name",n);
-    wa(`✅ ${n} übernimmt von ${geber}:\n${sText(s)} (${r})\n\n#AB1|${s.d}|${s.v}|${s.b}|${geber}|${n}#`);
+    wa(`✅ ${n} übernimmt von ${geber}:\n${sText(s)} (${r})\n\n#${kz(r)}-AB|${s.d}|${s.v}|${s.b}|${geber}|${n}#`);
   });
 }
 
@@ -234,7 +239,7 @@ function renderUebernehmen(q){
 function renderTauschAngebot(q){
   const r=q.get("r")||"",a=q.get("n")||"",s1={d:q.get("d"),v:q.get("v"),b:q.get("b")};
   $("h1").textContent="Schicht tauschen";$("head").textContent=r;
-  if(!sValid(s1)||!a){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
+  if(!sValid(s1)||!a||!kz(r)){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
   const F=eigeneSchichtFeld();
   $("main").innerHTML=`<div class="card">
     <div class="shift"><div class="lbl">${esc(a)} möchte tauschen und gibt ab:</div><b>${sText(s1)}</b></div>
@@ -262,7 +267,7 @@ function renderTauschBestaetigen(q){
   const r=q.get("r")||"",a=q.get("n1")||"",b=q.get("n2")||"";
   const s1={d:q.get("d1"),v:q.get("v1"),b:q.get("b1")},s2={d:q.get("d2"),v:q.get("v2"),b:q.get("b2")};
   $("h1").textContent="Tausch bestätigen";$("head").textContent=r;
-  if(!sValid(s1)||!sValid(s2)||!a||!b){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
+  if(!sValid(s1)||!sValid(s2)||!a||!b||!kz(r)){$("main").innerHTML='<div class="card"><div class="err">Dieser Link ist unvollständig.</div></div>'+FOOT;return;}
   $("main").innerHTML=`<div class="card">
     <div class="shift"><div class="lbl">${esc(b)} übernimmt von ${esc(a)}:</div><b>${sText(s1)}</b></div>
     <div class="shift"><div class="lbl">${esc(a)} übernimmt von ${esc(b)}:</div><b>${sText(s2)}</b></div>
@@ -270,7 +275,7 @@ function renderTauschBestaetigen(q){
     <div class="hint">Nur ${esc(a)} sollte bestätigen. Der Tausch gilt, sobald der Planer die Nachricht übernommen hat.</div>
   </div>${FOOT}`;
   $("go").addEventListener("click",()=>{
-    wa(`✅ Tausch bestätigt (${r}):\n${b} übernimmt ${sText(s1)}\n${a} übernimmt ${sText(s2)}\n\n#TS1|${s1.d}|${s1.v}|${s1.b}|${a}|${s2.d}|${s2.v}|${s2.b}|${b}#`);
+    wa(`✅ Tausch bestätigt (${r}):\n${b} übernimmt ${sText(s1)}\n${a} übernimmt ${sText(s2)}\n\n#${kz(r)}-TS|${s1.d}|${s1.v}|${s1.b}|${a}|${s2.d}|${s2.v}|${s2.b}|${b}#`);
   });
 }
 

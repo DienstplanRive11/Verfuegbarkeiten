@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Verfügbarkeiten</title>
@@ -73,8 +73,9 @@ tr.off .wb,tr.off .wb.on{opacity:.45;background:#f2f2f2;border-color:#ccc;color:
 </header>
 <main>
   <div class="card head">
-    <div class="row2">
-      <div><label for="name">Dein Name</label><input type="text" id="name" placeholder="Vorname" autocomplete="given-name"></div>
+    <div><label for="name">Dein Name</label><input type="text" id="name" placeholder="Vorname" autocomplete="given-name"></div>
+    <div class="row2" style="margin-top:10px">
+      <div><label for="rest">Restaurant</label><select id="rest"><option value="">– bitte wählen –</option></select></div>
       <div><label for="monat">Monat</label><select id="monat"></select></div>
     </div>
     <div class="zr" id="zr"></div>
@@ -115,6 +116,8 @@ tr.off .wb,tr.off .wb.on{opacity:.45;background:#f2f2f2;border-color:#ccc;color:
 
 <script>
 const MAX3 = 3;
+// Restaurants: Name und Kürzel im WhatsApp-Code (muss zum Dienstplan passen)
+const RESTAURANTS = [["Felsenpavillon","FP"],["Marie-Hedwig","MH"]];
 // Zeiten in Minuten ab 0:00. Index 0 = 10:00 … 28 = 24:00 (30-Minuten-Raster)
 const T0 = 600, STEP = 30, T_ENDE = 1440;
 const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabc";       // Code-Zeichen je Zeitindex
@@ -139,8 +142,11 @@ function periodOf(key){const [y,m]=key.split("-").map(Number);const s=periodStar
 
 /* Tag: m = 0 nicht verfügbar, 1 ganztags, 2 halbtags; v/b = von/bis in Minuten (nur halbtags); w = Wichtung */
 function load(){try{state=JSON.parse(localStorage.getItem("dp_state5")||"{}");}catch(e){state={};}
-  $("name").value=localStorage.getItem("dp_name")||"";}
-function save(){localStorage.setItem("dp_state5",JSON.stringify(state));localStorage.setItem("dp_name",$("name").value.trim());}
+  $("name").value=localStorage.getItem("dp_name")||"";
+  RESTAURANTS.forEach(([n,k])=>{const o=document.createElement("option");o.value=k;o.textContent=n;$("rest").appendChild(o);});
+  $("rest").value=localStorage.getItem("dp_rest")||"";}
+function save(){localStorage.setItem("dp_state5",JSON.stringify(state));localStorage.setItem("dp_name",$("name").value.trim());localStorage.setItem("dp_rest",$("rest").value);}
+function restName(){const r=RESTAURANTS.find(x=>x[1]===$("rest").value);return r?r[0]:"";}
 function emptyMonth(n){return {tage:"",days:Array.from({length:n},()=>({m:0,v:T0,b:T_ENDE,w:2}))};}
 function cur(){const k=$("monat").value,P=periodOf(k);
   if(!state[k]||state[k].days.length!==P.days){state[k]=emptyMonth(P.days);}
@@ -186,13 +192,15 @@ function refresh(){const s=cur(),n3=s.days.filter(d=>d.m&&d.w===3).length;
   const avail=s.days.filter(d=>d.m).length,t=parseInt(s.tage,10);
   $("counter").innerHTML=`Verfügbar: <b>${avail}</b> Tage &nbsp;·&nbsp; „sehr gern“: <b>${n3} / ${MAX3}</b>`;
   $("hint3").classList.toggle("show",n3>=MAX3);
-  $("sum").innerHTML=`${$("monat").selectedOptions[0].textContent}<br>${isNaN(t)?"– ":t+" "}Tage gewünscht · ${avail} verfügbar`;
+  $("sum").innerHTML=`${restName()?restName()+" · ":""}${$("monat").selectedOptions[0].textContent}<br>${isNaN(t)?"– ":t+" "}Tage gewünscht · ${avail} verfügbar`;
   save();
   if($("err").classList.contains("show"))validate();}
 
 function validate(){const s=cur(),P=periodOf($("monat").value),name=$("name").value.trim(),t=parseInt(s.tage,10),avail=s.days.filter(d=>d.m).length,e=[],max=s.days.length;
   $("name").classList.toggle("bad",!name);$("tage").classList.toggle("bad",isNaN(t)||t<0||t>max);
+  $("rest").classList.toggle("bad",!$("rest").value);
   if(!name)e.push("Bitte deinen Namen eintragen.");
+  if(!$("rest").value)e.push("Bitte das Restaurant auswählen.");
   if(isNaN(t)||t<0||t>max)e.push(`Bitte eintragen, wie viele Tage du arbeiten möchtest (0–${max}).`);
   if(!avail&&t>0)e.push("Du hast noch keinen Tag als verfügbar eingetragen.");
   if(name&&/[|#]/.test(name))e.push("Der Name darf keine Zeichen | oder # enthalten.");
@@ -205,14 +213,14 @@ function validate(){const s=cur(),P=periodOf($("monat").value),name=$("name").va
   const el=$("err");el.innerHTML=e.join("<br>");el.classList.toggle("show",e.length>0);
   return e.length===0;}
 
-/* Code DP3: je Tag "-" oder 3 Zeichen: von, bis (ALPHA-Index), Wichtung */
+/* Code: #<Kürzel>|Montag|Name|Wunschtage|Tage#  – je Tag "-" oder 3 Zeichen: von, bis (ALPHA-Index), Wichtung */
 function code(){const s=cur(),P=periodOf($("monat").value);
   const days=s.days.map(d=>{const z=zeiten(d);if(!z)return "-";
     return ALPHA[(z[0]-T0)/STEP]+ALPHA[(z[1]-T0)/STEP]+d.w;}).join("");
-  return `#DP3|${iso(P.start)}|${$("name").value.trim()}|${parseInt(s.tage,10)}|${days}#`;}
+  return `#${$("rest").value}|${iso(P.start)}|${$("name").value.trim()}|${parseInt(s.tage,10)}|${days}#`;}
 
 function message(){const s=cur(),avail=s.days.filter(d=>d.m).length,P=periodOf($("monat").value);
-  return `📅 Verfügbarkeit ${$("name").value.trim()} – ${MON[P.m-1]} ${P.y}\n`+
+  return `📅 Verfügbarkeit ${$("name").value.trim()} – ${restName()} – ${MON[P.m-1]} ${P.y}\n`+
          `${parseInt(s.tage,10)} Tage gewünscht, ${avail} Tage verfügbar\n\n${code()}`;}
 
 function resetForm(){
@@ -235,6 +243,7 @@ document.addEventListener("change",e=>{const el=e.target,i=+el.dataset.i;if(isNa
 document.addEventListener("click",e=>{const b=e.target.closest(".wb");if(!b||b.disabled)return;
   cur().days[+b.dataset.i].w=+b.dataset.v;refresh();});
 $("monat").addEventListener("change",render);
+$("rest").addEventListener("change",()=>{refresh();});
 $("tage").addEventListener("input",()=>{cur().tage=$("tage").value;refresh();});
 $("name").addEventListener("input",()=>{save();if($("err").classList.contains("show"))validate();});
 $("reset").addEventListener("click",resetForm);
